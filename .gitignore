@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# Environments
+.env
+
+# Database & Data
+data/chroma_db/
+data/uploads/
+
+# IDEs
+.vscode/
+.idea/
+.trae/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store

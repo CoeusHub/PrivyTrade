@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>外贸智能助手</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #f4f4f9; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .chat-box { height: 400px; border: 1px solid #ddd; margin-bottom: 20px; overflow-y: auto; padding: 10px; border-radius: 4px; }
+        .message { margin-bottom: 10px; padding: 8px; border-radius: 4px; }
+        .user-msg { background-color: #e3f2fd; text-align: right; }
+        .bot-msg { background-color: #f5f5f5; text-align: left; }
+        .input-area { display: flex; gap: 10px; }
+        input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        button { padding: 10px 20px; background-color: #1976d2; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background-color: #1565c0; }
+        .upload-area { margin-top: 20px; padding: 15px; border: 2px dashed #ddd; border-radius: 4px; text-align: center; }
+        .sources { font-size: 0.8em; color: #666; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div id="app" class="container">
+        <h1>外贸智能助手 🤖</h1>
+        
+        <div class="chat-box" ref="chatBox">
+            <div v-for="(msg, index) in messages" :key="index" :class="['message', msg.role === 'user' ? 'user-msg' : 'bot-msg']">
+                <strong>{{ msg.role === 'user' ? '我' : '助手' }}:</strong>
+                <div style="white-space: pre-wrap;">{{ msg.content }}</div>
+                <div v-if="msg.sources && msg.sources.length > 0" class="sources">
+                    来源: {{ msg.sources.join(', ') }}
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <input type="text" v-model="userInput" @keyup.enter="sendMessage" placeholder="请输入您的问题...">
+            <button @click="sendMessage" :disabled="loading">发送</button>
+        </div>
+
+        <div class="upload-area">
+            <h3>上传合规文档 (PDF/TXT)</h3>
+            <input type="file" @change="handleFileUpload" accept=".pdf,.txt">
+            <div v-if="uploadStatus">{{ uploadStatus }}</div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, onUpdated } = Vue;
+
+        createApp({
+            setup() {
+                const messages = ref([{ role: 'bot', content: '您好！我是您的外贸合规助手。请上传文档或直接向我提问。' }]);
+                const userInput = ref('');
+                const loading = ref(false);
+                const uploadStatus = ref('');
+                const chatBox = ref(null);
+
+                const scrollToBottom = () => {
+                    if (chatBox.value) {
+                        chatBox.value.scrollTop = chatBox.value.scrollHeight;
+                    }
+                };
+
+                const sendMessage = async () => {
+                    if (!userInput.value.trim() || loading.value) return;
+
+                    const text = userInput.value;
+                    messages.value.push({ role: 'user', content: text });
+                    userInput.value = '';
+                    loading.value = true;
+
+                    try {
+                        const response = await axios.post('/chat', { message: text });
+                        messages.value.push({ 
+                            role: 'bot', 
+                            content: response.data.answer,
+                            sources: response.data.sources
+                        });
+                    } catch (error) {
+                        messages.value.push({ role: 'bot', content: '抱歉，处理您的问题时出现了错误。' });
+                    } finally {
+                        loading.value = false;
+                        setTimeout(scrollToBottom, 50);
+                    }
+                };
+
+                const handleFileUpload = async (event) => {
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    uploadStatus.value = '正在上传并解析...';
+
+                    try {
+                        await axios.post('/upload', formData);
+                        uploadStatus.value = `文件 ${file.filename || file.name} 上传成功！`;
+                    } catch (error) {
+                        uploadStatus.value = '上传失败，请重试。';
+                    }
+                };
+
+                return { messages, userInput, sendMessage, loading, handleFileUpload, uploadStatus, chatBox };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
